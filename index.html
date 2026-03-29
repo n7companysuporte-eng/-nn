@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Burguer Pro - Controle Inteligente</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Poppins}
+body{background:#0d0d0d;color:#fff}
+
+header{
+background:#121212;
+padding:15px;
+text-align:center;
+font-weight:700;
+font-size:18px;
+border-bottom:1px solid #222;
+}
+
+.container{padding:15px;padding-bottom:80px}
+
+.card{
+background:#181818;
+padding:15px;
+border-radius:16px;
+margin-bottom:12px;
+box-shadow:0 0 10px rgba(0,0,0,0.4);
+}
+
+h2{font-size:16px;margin-bottom:10px}
+
+input,select,button{
+width:100%;
+padding:12px;
+margin-top:8px;
+border:none;
+border-radius:10px;
+font-size:14px;
+}
+
+input,select{background:#242424;color:#fff}
+
+button{
+background:#ff3b3b;
+color:#fff;
+font-weight:600;
+cursor:pointer;
+transition:0.2s;
+}
+
+button:hover{transform:scale(0.98)}
+
+.list-item{
+background:#222;
+padding:10px;
+border-radius:10px;
+margin-top:8px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+.remove{
+background:#444;
+padding:5px 10px;
+font-size:12px;
+}
+
+.nav{
+position:fixed;
+bottom:0;
+width:100%;
+display:flex;
+background:#121212;
+border-top:1px solid #222;
+}
+
+.nav button{
+flex:1;
+background:none;
+color:#bbb;
+font-size:12px;
+padding:10px;
+}
+
+.nav button.active{
+color:#ff3b3b;
+font-weight:600;
+}
+</style>
+</head>
+
+<body>
+
+<header>Burguer Pro - Controle Inteligente</header>
+
+<div class="container" id="conteudo"></div>
+
+<div class="nav">
+<button onclick="nav('home',this)">Início</button>
+<button onclick="nav('estoque',this)">Estoque</button>
+<button onclick="nav('financeiro',this)">Faturamento</button>
+<button onclick="nav('relatorio',this)">Relatórios</button>
+</div>
+
+<script>
+
+// DADOS
+let estoque = JSON.parse(localStorage.getItem('estoque')) || [];
+let financeiro = JSON.parse(localStorage.getItem('financeiro')) || [];
+
+function salvar(){
+localStorage.setItem('estoque',JSON.stringify(estoque));
+localStorage.setItem('financeiro',JSON.stringify(financeiro));
+}
+
+// NAV
+function nav(pagina,el){
+
+document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+if(el) el.classList.add('active');
+
+let html="";
+
+// HOME
+if(pagina=="home"){
+
+let total=financeiro.reduce((a,b)=>a+b.valor,0);
+let itens=estoque.reduce((a,b)=>a+b.qtd,0);
+let baixo=estoque.filter(e=>e.qtd<=5);
+
+html=`
+<div class="card">
+<h2>Resumo do Negócio</h2>
+Faturamento total: <b>R$ ${total.toFixed(2)}</b><br>
+Itens em estoque: <b>${itens}</b>
+</div>
+
+<div class="card">
+<h2>Alertas</h2>
+${baixo.length>0 ? baixo.map(e=>`<div>${e.nome} baixo (${e.qtd})</div>`).join('') : "Nenhum alerta"}
+</div>
+`;
+}
+
+// ESTOQUE
+if(pagina=="estoque"){
+html=`
+<div class="card">
+<h2>Adicionar Produto</h2>
+<input id="nome" placeholder="Produto">
+<input id="qtd" type="number" placeholder="Quantidade">
+<button onclick="addEstoque()">Adicionar</button>
+</div>
+
+<div class="card">
+<h2>Saída de Produto</h2>
+<input id="nomeSaida" placeholder="Produto">
+<input id="qtdSaida" type="number" placeholder="Quantidade">
+<button onclick="saidaEstoque()">Registrar saída</button>
+</div>
+
+<div class="card">
+<h2>Lista de Estoque</h2>
+${estoque.map((e,i)=>`
+<div class="list-item">
+${e.nome} (${e.qtd})
+<button class="remove" onclick="removerEstoque(${i})">Remover</button>
+</div>
+`).join('')}
+</div>
+`;
+}
+
+// FINANCEIRO
+if(pagina=="financeiro"){
+html=`
+<div class="card">
+<h2>Registrar Faturamento</h2>
+<input id="valor" type="number" placeholder="Valor">
+<button onclick="addFinanceiro()">Salvar</button>
+</div>
+
+<div class="card">
+<h2>Registros</h2>
+${financeiro.map((f,i)=>`
+<div class="list-item">
+R$ ${f.valor} - ${new Date(f.data).toLocaleDateString()}
+<button class="remove" onclick="removerFinanceiro(${i})">Remover</button>
+</div>
+`).join('')}
+</div>
+`;
+}
+
+// RELATÓRIO
+if(pagina=="relatorio"){
+html=`
+<div class="card">
+<h2>Gerar Relatório</h2>
+
+<select id="tipoRel">
+<option value="fin">Faturamento</option>
+<option value="est">Estoque</option>
+</select>
+
+<select id="filtro">
+<option value="7">Últimos 7 dias</option>
+<option value="15">Últimos 15 dias</option>
+<option value="30">Últimos 30 dias</option>
+</select>
+
+<button onclick="gerarRelatorio()">Gerar</button>
+<button onclick="exportarWhats()">WhatsApp</button>
+<button onclick="exportarExcel()">Excel</button>
+
+<div id="resultado"></div>
+</div>
+`;
+}
+
+document.getElementById('conteudo').innerHTML=html;
+}
+
+// ESTOQUE
+function addEstoque(){
+let nome=nomeInput("nome");
+let qtd=numeroInput("qtd");
+if(!nome||!qtd)return;
+
+let item=estoque.find(e=>e.nome.toLowerCase()==nome.toLowerCase());
+
+item?item.qtd+=qtd:estoque.push({nome,qtd});
+
+salvar();
+nav('estoque');
+}
+
+function saidaEstoque(){
+let nome=nomeInput("nomeSaida");
+let qtd=numeroInput("qtdSaida");
+
+let item=estoque.find(e=>e.nome.toLowerCase()==nome.toLowerCase());
+
+if(item){
+item.qtd-=qtd;
+if(item.qtd<0)item.qtd=0;
+}
+
+salvar();
+nav('estoque');
+}
+
+function removerEstoque(i){
+estoque.splice(i,1);
+salvar();
+nav('estoque');
+}
+
+// FINANCEIRO
+function addFinanceiro(){
+let valor=numeroInput("valor");
+if(!valor)return;
+
+financeiro.push({valor,data:new Date().toISOString()});
+
+salvar();
+nav('financeiro');
+}
+
+function removerFinanceiro(i){
+financeiro.splice(i,1);
+salvar();
+nav('financeiro');
+}
+
+// RELATÓRIO
+function gerarRelatorio(){
+
+let tipo=document.getElementById('tipoRel').value;
+let dias=parseInt(document.getElementById('filtro').value);
+
+let inicio=new Date();
+inicio.setDate(inicio.getDate()-dias);
+
+let html="";
+
+// FINANCEIRO
+if(tipo=="fin"){
+let dados=financeiro.filter(f=>new Date(f.data)>=inicio);
+let total=dados.reduce((a,b)=>a+b.valor,0);
+
+html=`
+<div class="card">
+Total: R$ ${total.toFixed(2)}<br>
+Registros: ${dados.length}
+</div>
+`;
+}
+
+// ESTOQUE
+else{
+let total=estoque.reduce((a,b)=>a+b.qtd,0);
+
+html=`
+<div class="card">
+Total de itens: ${total}<br>
+Produtos: ${estoque.length}
+</div>
+`;
+}
+
+document.getElementById('resultado').innerHTML=html;
+}
+
+// EXPORTAÇÃO
+function exportarWhats(){
+
+let tipo=document.getElementById('tipoRel').value;
+let texto="Relatório Burguer Pro:%0A";
+
+if(tipo=="fin"){
+financeiro.forEach(f=>{
+texto+=`R$ ${f.valor} - ${new Date(f.data).toLocaleDateString()}%0A`;
+});
+}else{
+estoque.forEach(e=>{
+texto+=`${e.nome} - ${e.qtd}%0A`;
+});
+}
+
+window.open(`https://wa.me/?text=${texto}`);
+}
+
+function exportarExcel(){
+
+let tipo=document.getElementById('tipoRel').value;
+let csv="";
+
+if(tipo=="fin"){
+csv="data,valor\n";
+financeiro.forEach(f=>{
+csv+=`${new Date(f.data).toLocaleDateString()},${f.valor}\n`;
+});
+}else{
+csv="produto,quantidade\n";
+estoque.forEach(e=>{
+csv+=`${e.nome},${e.qtd}\n`;
+});
+}
+
+let blob=new Blob([csv]);
+let a=document.createElement('a');
+a.href=URL.createObjectURL(blob);
+a.download="relatorio.csv";
+a.click();
+}
+
+// HELPERS
+function nomeInput(id){return document.getElementById(id).value}
+function numeroInput(id){return parseFloat(document.getElementById(id).value)}
+
+// INIT
+nav('home',document.querySelectorAll('.nav button')[0]);
+
+</script>
+
+</body>
+</html>
